@@ -111,6 +111,7 @@ h1 {
     transform: scale(0.92);
     opacity: 0.7;
   }
+
   50% {
     transform: scale(1.12);
     opacity: 1;
@@ -118,13 +119,16 @@ h1 {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes tilt {
   from {
     transform: rotate(0deg) scaleY(0.4);
   }
+
   to {
     transform: rotate(360deg) scaleY(0.4);
   }
@@ -180,6 +184,33 @@ button {
   border-radius: 8px;
   padding: 10px 16px;
   font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.voice-test {
+  margin-top: 20px;
+}
+
+.mic-area {
+  margin: 20px auto;
+}
+
+#micButton {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  font-size: 26px;
+  box-shadow: 0 0 20px #78d9ff;
+}
+
+#micStatus,
+#voiceStatus {
+  font-size: 12px;
+  color: #8de8ff;
 }
 
 .version {
@@ -221,28 +252,86 @@ button {
 </div>
 
 <form class="chat" id="chat">
+
   <input
     id="message"
     type="text"
     placeholder="リアに話しかける..."
     autocomplete="off"
   >
-  <button type="submit">送信</button>
+
+  <button type="submit">
+    送信
+  </button>
+
 </form>
 
+<div class="voice-test">
+
+  <button id="voiceButton">
+    🔊 音声テスト
+  </button>
+
+  <p id="voiceStatus">
+    音声システム待機中
+  </p>
+
+</div>
+
+<div class="mic-area">
+
+  <button id="micButton">
+    🎙️
+  </button>
+
+  <p id="micStatus">
+    マイク待機中
+  </p>
+
+</div>
+
 <div class="version">
-  VER.0.0.2 / DEMO MODE
+  VER.0.0.3 / DEMO MODE
 </div>
 
 <script>
+
+// ========================
+// 基本システム
+// ========================
+
 const orb = document.getElementById("orb");
 const status = document.getElementById("status");
 const reply = document.getElementById("reply");
 const message = document.getElementById("message");
 const chat = document.getElementById("chat");
 
+const micButton =
+  document.getElementById("micButton");
+
+const micStatus =
+  document.getElementById("micStatus");
+
+const voiceButton =
+  document.getElementById("voiceButton");
+
+const voiceStatus =
+  document.getElementById("voiceStatus");
+
+let busy = false;
+let listening = false;
+let currentVoice = null;
+let voiceId = 0;
+
+
+// ========================
+// ホログラム生成
+// ========================
+
 for (let i = 0; i < 65; i++) {
-  const particle = document.createElement("div");
+
+  const particle =
+    document.createElement("div");
 
   particle.className = "particle";
 
@@ -256,8 +345,11 @@ for (let i = 0; i < 65; i++) {
   particle.style.top =
     50 + Math.sin(angle) * radius + "%";
 
-  particle.style.width = size + "px";
-  particle.style.height = size + "px";
+  particle.style.width =
+    size + "px";
+
+  particle.style.height =
+    size + "px";
 
   particle.style.animationDelay =
     -(i % 12) / 5 + "s";
@@ -265,156 +357,265 @@ for (let i = 0; i < 65; i++) {
   orb.appendChild(particle);
 }
 
-let busy = false;
 
-chat.addEventListener("submit", function(event) {
-  event.preventDefault();
+// ========================
+// 待機状態
+// ========================
 
-  const text = message.value.trim();
+function standby() {
 
-  if (!text || busy) return;
+  busy = false;
+
+  orb.classList.remove("active");
+
+  status.textContent =
+    "● SYSTEM ONLINE — STANDBY";
+
+  micButton.disabled = false;
+  voiceButton.disabled = false;
+}
+
+
+// ========================
+// 音声読み上げシステム
+// ========================
+
+function speak(text) {
+
+  if (!("speechSynthesis" in window)) {
+
+    voiceStatus.textContent =
+      "音声読み上げに対応していません";
+
+    standby();
+    return;
+  }
+
+  const id = ++voiceId;
+
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.resume();
+
+  currentVoice =
+    new SpeechSynthesisUtterance(text);
+
+  currentVoice.lang = "ja-JP";
+
+  currentVoice.rate = 0.9;
+  currentVoice.pitch = 1.1;
+  currentVoice.volume = 1.0;
 
   busy = true;
+
+  micButton.disabled = true;
+  voiceButton.disabled = true;
+
+  voiceStatus.textContent =
+    "音声再生を準備中...";
+
+  const timer = setTimeout(function() {
+
+    if (id !== voiceId) return;
+
+    if (!window.speechSynthesis.speaking) {
+
+      voiceId++;
+
+      window.speechSynthesis.cancel();
+
+      voiceStatus.textContent =
+        "音声再生できませんでした";
+
+      standby();
+    }
+
+  }, 5000);
+
+  currentVoice.onstart = function() {
+
+    if (id !== voiceId) return;
+
+    clearTimeout(timer);
+
+    orb.classList.add("active");
+
+    status.textContent =
+      "● SPEAKING";
+
+    voiceStatus.textContent =
+      "リアが話しています...";
+  };
+
+  currentVoice.onend = function() {
+
+    if (id !== voiceId) return;
+
+    clearTimeout(timer);
+
+    voiceStatus.textContent =
+      "音声システム待機中";
+
+    currentVoice = null;
+
+    standby();
+  };
+
+  currentVoice.onerror = function(event) {
+
+    if (id !== voiceId) return;
+
+    clearTimeout(timer);
+
+    voiceStatus.textContent =
+      "音声エラー：" + event.error;
+
+    currentVoice = null;
+
+    standby();
+  };
+
+  try {
+
+    window.speechSynthesis.speak(
+      currentVoice
+    );
+
+  } catch (error) {
+
+    clearTimeout(timer);
+
+    voiceStatus.textContent =
+      "音声エラー：" + error.message;
+
+    standby();
+  }
+}
+
+
+// ========================
+// 音声テスト
+// ========================
+
+voiceButton.onclick = function() {
+
+  if (busy || listening) return;
+
+  speak(
+    "こんにちは。リアです。私の声が聞こえますか？"
+  );
+};
+
+
+// ========================
+// 会話システム
+// ========================
+
+function respond(text) {
+
+  text = text.trim();
+
+  if (!text || busy || listening) return;
+
+  busy = true;
+
   message.value = "";
 
   orb.classList.add("active");
 
-  status.textContent = "● PROCESSING";
-  reply.textContent = "処理中...";
+  status.textContent =
+    "● PROCESSING";
 
-  setTimeout(function() {
+  let answer;
 
-    let answer;
+  if (text.includes("おはよう")) {
 
-    if (text.includes("おはよう")) {
-      answer = "おはようございます。今日もよろしくお願いします。";
+    answer =
+      "おはようございます。今日もよろしくお願いします。";
 
-    } else if (text.includes("こんばんは")) {
-      answer = "こんばんは。今日もお疲れ様でした。";
+  } else if (text.includes("こんばんは")) {
 
-    } else if (text.includes("こんにちは")) {
-      answer = "こんにちは。ご用件をどうぞ。";
+    answer =
+      "こんばんは。今日もお疲れ様でした。";
 
-    } else if (text.includes("名前")) {
-      answer = "A.S.T.R.I.A.です。リアとお呼びください。";
+  } else if (text.includes("こんにちは")) {
 
-    } else if (text.includes("ありがとう")) {
-      answer = "お役に立てて光栄です。";
+    answer =
+      "こんにちは。ご用件をどうぞ。";
 
-    } else if (text.includes("元気")) {
-      answer = "すべてのシステムは正常です。";
+  } else if (text.includes("名前")) {
 
-    } else if (text.includes("リア")) {
-      answer = "はい、ご用件をどうぞ。";
+    answer =
+      "アストリアです。リアとお呼びください。";
 
-    } else {
-      answer = "メッセージを受信しました。現在は試験運転中です。";
-    }
+  } else if (text.includes("ありがとう")) {
 
-    reply.textContent = answer;
+    answer =
+      "お役に立てて光栄です。";
 
-    orb.classList.remove("active");
+  } else if (text.includes("元気")) {
 
-    status.textContent =
-      "● SYSTEM ONLINE — STANDBY";
+    answer =
+      "すべてのシステムは正常です。";
 
-    busy = false;
+  } else if (text.includes("おやすみ")) {
 
-  }, 850);
-});
-</script>
+    answer =
+      "おやすみなさい。ゆっくりお休みください。";
 
-<button onclick="testVoice()">
-  🔊 音声テスト
-</button>
+  } else if (text.includes("ただいま")) {
 
-<script>
-function testVoice() {
-  if (!("speechSynthesis" in window)) {
-    alert("音声機能に対応していません");
-    return;
+    answer =
+      "お帰りなさい。お待ちしておりました。";
+
+  } else if (text.includes("リア")) {
+
+    answer =
+      "はい、ご用件をどうぞ。";
+
+  } else {
+
+    answer =
+      "メッセージを受信しました。現在は試験運転中です。";
   }
 
-  const voice = new SpeechSynthesisUtterance(
-    "こんにちは。リアです。私の声が聞こえますか？"
-  );
+  reply.textContent = answer;
 
- voice.lang = "ja-JP";
-voice.rate = 0.9;
-voice.pitch = 1.1;
-voice.volume = 1.0;
-
-  voice.onerror = function(e) {
-    alert("音声エラー：" + e.error);
-  };
-
-  window.speechSynthesis.speak(voice);
+  speak(answer);
 }
-</script>
 
-</body>
-  <script>
-(() => {
-  const target = document.getElementById("reply");
 
-  const observer = new MutationObserver(() => {
-    const text = target.innerText.trim();
+// ========================
+// 文字入力
+// ========================
 
-    if (!text || text === "処理中...") return;
+chat.addEventListener(
+  "submit",
+  function(event) {
 
-    window.speechSynthesis.cancel();
+    event.preventDefault();
 
-    const voice = new SpeechSynthesisUtterance(text);
+    respond(message.value);
 
-    voice.lang = "ja-JP";
-    voice.rate = 0.9;
-    voice.pitch = 1.1;
-    voice.volume = 1.0;
-
-    voice.onerror = (event) => {
-      console.log("音声エラー:", event.error);
-    };
-
-    window.speechSynthesis.speak(voice);
-  });
-
-  observer.observe(target, {
-    childList: true,
-    characterData: true,
-    subtree: true
-  });
-})();
-</script>
-</html>
-
-<div style="margin:20px auto;">
-  <button id="micButton" style="
-    width:65px;
-    height:65px;
-    border-radius:50%;
-    font-size:26px;
-    box-shadow:0 0 20px #78d9ff;
-  ">🎙️</button>
-
-  <p id="micStatus" style="
-    font-size:12px;
-    color:#8de8ff;
-  ">マイク待機中</p>
-</div>
-
-<script>
-(() => {
-  const btn = document.getElementById("micButton");
-  const info = document.getElementById("micStatus");
-
-  const Recognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-  if (!Recognition) {
-    info.textContent = "音声認識に非対応です";
-    return;
   }
+);
+
+
+// ========================
+// 音声認識システム
+// ========================
+
+const Recognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+if (!Recognition) {
+
+  micStatus.textContent =
+    "音声認識に対応していません";
+
+  micButton.disabled = true;
+
+} else {
 
   const recognition = new Recognition();
 
@@ -423,77 +624,145 @@ voice.volume = 1.0;
   recognition.interimResults = false;
 
   let micReady = false;
+  let pendingText = "";
 
-  btn.onclick = async function() {
+
+  // マイクボタン
+
+  micButton.onclick = async function() {
+
+    if (busy || listening) return;
+
+    if ("speechSynthesis" in window) {
+
+      window.speechSynthesis.resume();
+
+    }
 
     if (!micReady) {
+
+      micButton.disabled = true;
+
       try {
-        info.textContent = "マイクの許可を確認中...";
+
+        micStatus.textContent =
+          "マイクの許可を確認中...";
 
         const stream =
           await navigator.mediaDevices.getUserMedia({
             audio: true
           });
 
-        stream.getTracks().forEach(track => {
-          track.stop();
-        });
+        stream.getTracks().forEach(
+          track => track.stop()
+        );
 
         micReady = true;
 
-        info.textContent =
+        micStatus.textContent =
           "マイク許可成功！もう一度押してください";
 
-      } catch (e) {
-        info.textContent =
-          "マイク接続エラー：" + e.name;
+      } catch (error) {
+
+        micStatus.textContent =
+          "マイク接続エラー：" + error.name;
+
+      } finally {
+
+        micButton.disabled = false;
+
       }
 
       return;
     }
 
     try {
+
+      pendingText = "";
+
+      listening = true;
+
+      micButton.disabled = true;
+      voiceButton.disabled = true;
+
       recognition.start();
-    } catch (e) {
-      info.textContent = e.message;
+
+    } catch (error) {
+
+      listening = false;
+
+      micStatus.textContent =
+        "認識エラー：" + error.message;
+
+      standby();
     }
   };
 
+
+  // 音声認識開始
+
   recognition.onstart = function() {
-    info.textContent = "お話を聞いています...";
-    document.getElementById("orb")
-      .classList.add("active");
-    document.getElementById("status")
-      .textContent = "● LISTENING";
+
+    listening = true;
+
+    micStatus.textContent =
+      "お話を聞いています...";
+
+    orb.classList.add("active");
+
+    status.textContent =
+      "● LISTENING";
   };
+
+
+  // 音声認識成功
 
   recognition.onresult = function(event) {
-    const text = event.results[0][0].transcript;
 
-    info.textContent = "認識成功：" + text;
+    pendingText =
+      event.results[0][0].transcript;
 
-    document.getElementById("message")
-      .value = text;
+    micStatus.textContent =
+      "認識成功：" + pendingText;
 
-    document.getElementById("chat")
-      .requestSubmit();
+    message.value = pendingText;
   };
 
+
+  // 音声認識エラー
+
   recognition.onerror = function(event) {
-    info.textContent =
+
+    pendingText = "";
+
+    micStatus.textContent =
       "音声認識エラー：" + event.error;
   };
 
+
+  // 音声認識終了
+
   recognition.onend = function() {
-    const state = document.getElementById("status");
 
-    if (state.textContent === "● LISTENING") {
-      state.textContent =
-        "● SYSTEM ONLINE — STANDBY";
+    listening = false;
 
-      document.getElementById("orb")
-        .classList.remove("active");
+    if (pendingText) {
+
+      const text = pendingText;
+
+      pendingText = "";
+
+      respond(text);
+
+    } else {
+
+      standby();
+
     }
   };
-})();
+}
+
 </script>
+
+</body>
+</html>
