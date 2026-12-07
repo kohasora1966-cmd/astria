@@ -353,6 +353,38 @@ voice.volume = 1.0;
 </script>
 
 </body>
+  <script>
+(() => {
+  const target = document.getElementById("reply");
+
+  const observer = new MutationObserver(() => {
+    const text = target.innerText.trim();
+
+    if (!text || text === "処理中...") return;
+
+    window.speechSynthesis.cancel();
+
+    const voice = new SpeechSynthesisUtterance(text);
+
+    voice.lang = "ja-JP";
+    voice.rate = 0.9;
+    voice.pitch = 1.1;
+    voice.volume = 1.0;
+
+    voice.onerror = (event) => {
+      console.log("音声エラー:", event.error);
+    };
+
+    window.speechSynthesis.speak(voice);
+  });
+
+  observer.observe(target, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+})();
+</script>
 </html>
 
 <div style="margin:20px auto;">
