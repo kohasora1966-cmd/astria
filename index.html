@@ -1,0 +1,467 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.S.T.R.I.A.</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(
+    ellipse at center,
+    #102c40,
+    #030912 75%
+  );
+  color: #e8faff;
+  font-family: sans-serif;
+  text-align: center;
+  padding: 25px 16px;
+  animation: startup 1.5s ease;
+}
+
+@keyframes startup {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+h1 {
+  font-size: 30px;
+  letter-spacing: 7px;
+  margin: 35px 0 8px;
+}
+
+.subtitle {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #a6d9ef;
+}
+
+.system {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #82bcd3;
+}
+
+.orb {
+  position: relative;
+  width: min(280px, 85vw);
+  aspect-ratio: 1;
+  margin: 35px auto;
+}
+
+.core {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 8%,
+    #e9fcff 30%,
+    #8bdfff 60%,
+    transparent 76%
+  );
+  filter: drop-shadow(0 0 25px #63cfff);
+  animation: pulse 3s infinite ease-in-out;
+}
+
+.ring {
+  position: absolute;
+  inset: 12%;
+  border: 1px solid #b4edff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #75cfff;
+  animation: spin 8s linear infinite;
+}
+
+.ring:nth-child(2) {
+  inset: 6%;
+  border-style: dashed;
+  opacity: 0.6;
+  animation-duration: 16s;
+  animation-direction: reverse;
+}
+
+.ring:nth-child(3) {
+  inset: 18%;
+  animation: tilt 5s linear infinite;
+}
+
+.ring:nth-child(4) {
+  inset: 18%;
+  animation: tilt 7s linear infinite reverse;
+}
+
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  background: #e9fcff;
+  box-shadow: 0 0 7px #a1eaff;
+  animation: pulse 2s infinite alternate;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tilt {
+  from {
+    transform: rotate(0deg) scaleY(0.4);
+  }
+  to {
+    transform: rotate(360deg) scaleY(0.4);
+  }
+}
+
+.orb.active .ring {
+  animation-duration: 1s;
+}
+
+.orb.active .core {
+  animation-duration: 0.5s;
+}
+
+#status {
+  color: #8de8ff;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+#reply {
+  min-height: 75px;
+  margin: 25px auto;
+  line-height: 1.8;
+  font-size: 16px;
+}
+
+.chat {
+  display: flex;
+  gap: 8px;
+  max-width: 500px;
+  margin: auto;
+  padding: 8px;
+  border: 1px solid #3c7188;
+  border-radius: 12px;
+  background: #0b1927;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: white;
+  border: none;
+  outline: none;
+  font-size: 16px;
+  padding: 10px;
+}
+
+button {
+  background: #c8f2ff;
+  color: #0a3045;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-weight: bold;
+}
+
+.version {
+  margin-top: 25px;
+  color: #769eaf;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="system">
+  ASTRIA PROJECT / 001
+</div>
+
+<h1>A.S.T.R.I.A.</h1>
+
+<div class="subtitle">
+  PERSONAL AI ASSISTANT
+</div>
+
+<div class="orb" id="orb">
+  <div class="ring"></div>
+  <div class="ring"></div>
+  <div class="ring"></div>
+  <div class="ring"></div>
+  <div class="core"></div>
+</div>
+
+<div id="status">
+  ● SYSTEM ONLINE — STANDBY
+</div>
+
+<div id="reply" aria-live="polite">
+  お待ちしておりました。<br>
+  リアです。ご用件をどうぞ。
+</div>
+
+<form class="chat" id="chat">
+  <input
+    id="message"
+    type="text"
+    placeholder="リアに話しかける..."
+    autocomplete="off"
+  >
+  <button type="submit">送信</button>
+</form>
+
+<div class="version">
+  VER.0.0.2 / DEMO MODE
+</div>
+
+<script>
+const orb = document.getElementById("orb");
+const status = document.getElementById("status");
+const reply = document.getElementById("reply");
+const message = document.getElementById("message");
+const chat = document.getElementById("chat");
+
+for (let i = 0; i < 65; i++) {
+  const particle = document.createElement("div");
+
+  particle.className = "particle";
+
+  const angle = i * 2.399;
+  const radius = 20 + (i % 17) * 2.2;
+  const size = 1 + i % 3;
+
+  particle.style.left =
+    50 + Math.cos(angle) * radius + "%";
+
+  particle.style.top =
+    50 + Math.sin(angle) * radius + "%";
+
+  particle.style.width = size + "px";
+  particle.style.height = size + "px";
+
+  particle.style.animationDelay =
+    -(i % 12) / 5 + "s";
+
+  orb.appendChild(particle);
+}
+
+let busy = false;
+
+chat.addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const text = message.value.trim();
+
+  if (!text || busy) return;
+
+  busy = true;
+  message.value = "";
+
+  orb.classList.add("active");
+
+  status.textContent = "● PROCESSING";
+  reply.textContent = "処理中...";
+
+  setTimeout(function() {
+
+    let answer;
+
+    if (text.includes("おはよう")) {
+      answer = "おはようございます。今日もよろしくお願いします。";
+
+    } else if (text.includes("こんばんは")) {
+      answer = "こんばんは。今日もお疲れ様でした。";
+
+    } else if (text.includes("こんにちは")) {
+      answer = "こんにちは。ご用件をどうぞ。";
+
+    } else if (text.includes("名前")) {
+      answer = "A.S.T.R.I.A.です。リアとお呼びください。";
+
+    } else if (text.includes("ありがとう")) {
+      answer = "お役に立てて光栄です。";
+
+    } else if (text.includes("元気")) {
+      answer = "すべてのシステムは正常です。";
+
+    } else if (text.includes("リア")) {
+      answer = "はい、ご用件をどうぞ。";
+
+    } else {
+      answer = "メッセージを受信しました。現在は試験運転中です。";
+    }
+
+    reply.textContent = answer;
+
+    orb.classList.remove("active");
+
+    status.textContent =
+      "● SYSTEM ONLINE — STANDBY";
+
+    busy = false;
+
+  }, 850);
+});
+</script>
+
+<button onclick="testVoice()">
+  🔊 音声テスト
+</button>
+
+<script>
+function testVoice() {
+  if (!("speechSynthesis" in window)) {
+    alert("音声機能に対応していません");
+    return;
+  }
+
+  const voice = new SpeechSynthesisUtterance(
+    "こんにちは。リアです。私の声が聞こえますか？"
+  );
+
+  voice.lang = "ja-JP";
+  voice.rate = 1.0;
+  voice.pitch = 1.15;
+  voice.volume = 1.0;
+
+  voice.onerror = function(e) {
+    alert("音声エラー：" + e.error);
+  };
+
+  window.speechSynthesis.speak(voice);
+}
+</script>
+
+</body>
+</html>
+
+<div style="margin:20px auto;">
+  <button id="micButton" style="
+    width:65px;
+    height:65px;
+    border-radius:50%;
+    font-size:26px;
+    box-shadow:0 0 20px #78d9ff;
+  ">🎙️</button>
+
+  <p id="micStatus" style="
+    font-size:12px;
+    color:#8de8ff;
+  ">マイク待機中</p>
+</div>
+
+<script>
+(() => {
+  const btn = document.getElementById("micButton");
+  const info = document.getElementById("micStatus");
+
+  const Recognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    info.textContent = "音声認識に非対応です";
+    return;
+  }
+
+  const recognition = new Recognition();
+
+  recognition.lang = "ja-JP";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  let micReady = false;
+
+  btn.onclick = async function() {
+
+    if (!micReady) {
+      try {
+        info.textContent = "マイクの許可を確認中...";
+
+        const stream =
+          await navigator.mediaDevices.getUserMedia({
+            audio: true
+          });
+
+        stream.getTracks().forEach(track => {
+          track.stop();
+        });
+
+        micReady = true;
+
+        info.textContent =
+          "マイク許可成功！もう一度押してください";
+
+      } catch (e) {
+        info.textContent =
+          "マイク接続エラー：" + e.name;
+      }
+
+      return;
+    }
+
+    try {
+      recognition.start();
+    } catch (e) {
+      info.textContent = e.message;
+    }
+  };
+
+  recognition.onstart = function() {
+    info.textContent = "お話を聞いています...";
+    document.getElementById("orb")
+      .classList.add("active");
+    document.getElementById("status")
+      .textContent = "● LISTENING";
+  };
+
+  recognition.onresult = function(event) {
+    const text = event.results[0][0].transcript;
+
+    info.textContent = "認識成功：" + text;
+
+    document.getElementById("message")
+      .value = text;
+
+    document.getElementById("chat")
+      .requestSubmit();
+  };
+
+  recognition.onerror = function(event) {
+    info.textContent =
+      "音声認識エラー：" + event.error;
+  };
+
+  recognition.onend = function() {
+    const state = document.getElementById("status");
+
+    if (state.textContent === "● LISTENING") {
+      state.textContent =
+        "● SYSTEM ONLINE — STANDBY";
+
+      document.getElementById("orb")
+        .classList.remove("active");
+    }
+  };
+})();
+</script>
