@@ -7,7 +7,6 @@
 <title>A.S.T.R.I.A.</title>
 
 <style>
-
 * {
   box-sizing: border-box;
 }
@@ -24,12 +23,6 @@ body {
   font-family: sans-serif;
   text-align: center;
   padding: 25px 16px;
-  animation: startup 1.5s ease;
-}
-
-@keyframes startup {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 h1 {
@@ -38,16 +31,10 @@ h1 {
   margin: 35px 0 8px;
 }
 
-.subtitle {
+.subtitle, .system {
   font-size: 10px;
   letter-spacing: 3px;
   color: #a6d9ef;
-}
-
-.system {
-  font-size: 10px;
-  letter-spacing: 3px;
-  color: #82bcd3;
 }
 
 .orb {
@@ -84,7 +71,7 @@ h1 {
 .ring:nth-child(2) {
   inset: 6%;
   border-style: dashed;
-  opacity: 0.6;
+  opacity: .6;
   animation-duration: 16s;
   animation-direction: reverse;
 }
@@ -108,11 +95,10 @@ h1 {
 }
 
 @keyframes pulse {
-  0%, 100% {
-    transform: scale(0.92);
-    opacity: 0.7;
+  0%,100% {
+    transform: scale(.92);
+    opacity: .7;
   }
-
   50% {
     transform: scale(1.12);
     opacity: 1;
@@ -120,18 +106,15 @@ h1 {
 }
 
 @keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes tilt {
   from {
-    transform: rotate(0deg) scaleY(0.4);
+    transform: rotate(0deg) scaleY(.4);
   }
-
   to {
-    transform: rotate(360deg) scaleY(0.4);
+    transform: rotate(360deg) scaleY(.4);
   }
 }
 
@@ -140,7 +123,7 @@ h1 {
 }
 
 .orb.active .core {
-  animation-duration: 0.5s;
+  animation-duration: .5s;
 }
 
 #status {
@@ -189,7 +172,7 @@ button {
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: .5;
 }
 
 .voice-test {
@@ -243,12 +226,41 @@ button:disabled {
   box-shadow: 0 0 15px #63cfff;
 }
 
-#resetButton {
-  margin-top: 12px;
+.small-button {
+  margin: 6px 2px;
   background: transparent;
   color: #a6d9ef;
   border: 1px solid #3c7188;
   font-size: 12px;
+}
+
+.debug-panel {
+  max-width: 500px;
+  margin: 25px auto;
+  padding: 15px;
+  border: 1px solid #3c7188;
+  border-radius: 12px;
+  background: #040c14;
+  text-align: left;
+}
+
+.debug-title {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #8de8ff;
+  margin-bottom: 12px;
+}
+
+#debugLog {
+  height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #9cebc0;
+  margin: 0;
 }
 
 .version {
@@ -257,7 +269,6 @@ button:disabled {
   font-size: 10px;
   letter-spacing: 2px;
 }
-
 </style>
 </head>
 
@@ -291,22 +302,25 @@ button:disabled {
 </div>
 
 <form class="chat" id="chat">
-
   <input
     id="message"
     type="text"
     placeholder="リアに話しかける..."
     autocomplete="off"
   >
-
-  <button type="submit">送信</button>
-
+  <button id="sendButton" type="submit">
+    送信
+  </button>
 </form>
 
 <div class="voice-test">
 
   <button id="voiceButton">
     🔊 音声テスト
+  </button>
+
+  <button id="replayButton">
+    🔁 返答を再生
   </button>
 
   <p id="voiceStatus">
@@ -317,7 +331,9 @@ button:disabled {
 
 <div class="mic-area">
 
-  <button id="micButton">🎙️</button>
+  <button id="micButton">
+    🎙️
+  </button>
 
   <p id="micStatus">
     マイク待機中
@@ -327,7 +343,7 @@ button:disabled {
 
 <div class="mode-area">
 
-  <button id="autoButton" aria-pressed="false">
+  <button id="autoButton">
     連続会話：OFF
   </button>
 
@@ -335,14 +351,41 @@ button:disabled {
     手動会話モード
   </p>
 
-  <button id="resetButton">
+  <button
+    id="resetButton"
+    class="small-button"
+  >
     システムリセット
   </button>
 
 </div>
 
+<div class="debug-panel">
+
+  <div class="debug-title">
+    SYSTEM DEBUG MONITOR
+  </div>
+
+  <pre id="debugLog"></pre>
+
+  <button
+    id="copyButton"
+    class="small-button"
+  >
+    記録をコピー
+  </button>
+
+  <button
+    id="clearButton"
+    class="small-button"
+  >
+    記録を消去
+  </button>
+
+</div>
+
 <div class="version">
-  VER.0.0.5 / DEMO MODE
+  VER.0.0.6 / DEBUG MODE
 </div>
 
 <script>
@@ -351,113 +394,197 @@ button:disabled {
 // 基本システム
 // ========================
 
-const orb = document.getElementById("orb");
-const status = document.getElementById("status");
-const reply = document.getElementById("reply");
-const message = document.getElementById("message");
-const chat = document.getElementById("chat");
+const $ = id =>
+  document.getElementById(id);
 
-const micButton =
-  document.getElementById("micButton");
-
-const micStatus =
-  document.getElementById("micStatus");
-
-const voiceButton =
-  document.getElementById("voiceButton");
-
-const voiceStatus =
-  document.getElementById("voiceStatus");
-
-const autoButton =
-  document.getElementById("autoButton");
-
-const modeStatus =
-  document.getElementById("modeStatus");
-
-const resetButton =
-  document.getElementById("resetButton");
+const orb = $("orb");
+const status = $("status");
+const reply = $("reply");
+const message = $("message");
+const micButton = $("micButton");
+const micStatus = $("micStatus");
+const voiceButton = $("voiceButton");
+const voiceStatus = $("voiceStatus");
+const autoButton = $("autoButton");
+const modeStatus = $("modeStatus");
+const replayButton = $("replayButton");
+const sendButton = $("sendButton");
+const debugLog = $("debugLog");
 
 const Recognition =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
+const synth = window.speechSynthesis;
+
 let recognition = null;
-
-let busy = false;
-let listening = false;
-let releasing = false;
-let autoMode = false;
-
 let currentVoice = null;
+
+let state = "idle";
+let autoMode = false;
 
 let micTimer = null;
 let endTimer = null;
-let restartTimer = null;
 let voiceTimer = null;
-let releaseTimer = null;
+let restartTimer = null;
 
-let voiceId = 0;
-let recognitionId = 0;
+let generation = 0;
+let logs = [];
+
+let lastAnswer =
+  "お待ちしておりました。リアです。ご用件をどうぞ。";
 
 
 // ========================
-// ホログラム生成
+// デバッグモニター
+// ========================
+
+function log(text) {
+
+  const time = new Date()
+    .toLocaleTimeString("ja-JP", {
+      hour12: false
+    });
+
+  logs.push(
+    "[" + time + "] " + text
+  );
+
+  if (logs.length > 200) {
+    logs.shift();
+  }
+
+  debugLog.textContent =
+    logs.join("\n");
+
+  debugLog.scrollTop =
+    debugLog.scrollHeight;
+}
+
+$("copyButton").onclick = async function() {
+
+  try {
+
+    await navigator.clipboard.writeText(
+      logs.join("\n")
+    );
+
+    this.textContent = "コピー完了";
+
+  } catch (error) {
+
+    this.textContent = "コピー失敗";
+    log("COPY ERROR: " + error.message);
+  }
+};
+
+$("clearButton").onclick = function() {
+
+  logs = [];
+  debugLog.textContent = "";
+  log("DEBUG LOG CLEARED");
+};
+
+
+// ========================
+// ホログラム
 // ========================
 
 for (let i = 0; i < 65; i++) {
 
-  const particle =
+  const p =
     document.createElement("div");
 
-  particle.className = "particle";
+  p.className = "particle";
 
   const angle = i * 2.399;
   const radius = 20 + (i % 17) * 2.2;
   const size = 1 + i % 3;
 
-  particle.style.left =
+  p.style.left =
     50 + Math.cos(angle) * radius + "%";
 
-  particle.style.top =
+  p.style.top =
     50 + Math.sin(angle) * radius + "%";
 
-  particle.style.width = size + "px";
-  particle.style.height = size + "px";
+  p.style.width = size + "px";
+  p.style.height = size + "px";
 
-  particle.style.animationDelay =
+  p.style.animationDelay =
     -(i % 12) / 5 + "s";
 
-  orb.appendChild(particle);
+  orb.appendChild(p);
 }
 
 
 // ========================
-// 待機状態
+// 状態管理
 // ========================
 
-function standby() {
+function setState(next) {
 
-  busy = false;
+  state = next;
 
-  orb.classList.remove("active");
+  const idle = next === "idle";
 
-  micButton.classList.remove("listening");
+  const micActive =
+    next === "starting" ||
+    next === "listening" ||
+    next === "stopping";
 
-  micButton.textContent = "🎙️";
+  orb.classList.toggle(
+    "active",
+    !idle
+  );
 
-  status.textContent =
-    "● SYSTEM ONLINE — STANDBY";
+  micButton.classList.toggle(
+    "listening",
+    micActive
+  );
+
+  micButton.textContent =
+    micActive ? "■" : "🎙️";
 
   micButton.disabled =
-    !Recognition || releasing;
+    !Recognition ||
+    (!idle && !micActive);
 
-  voiceButton.disabled = releasing;
+  voiceButton.disabled = !idle;
+  replayButton.disabled = !idle;
+  sendButton.disabled = !idle;
+
+  const labels = {
+    idle: "SYSTEM ONLINE — STANDBY",
+    starting: "MIC STARTING",
+    listening: "LISTENING",
+    stopping: "MIC STOPPING",
+    processing: "PROCESSING",
+    speaking: "SPEAKING",
+    resetting: "RESETTING"
+  };
+
+  status.textContent =
+    "● " + labels[next];
+
+  log("STATE: " + next.toUpperCase());
 }
 
 
 // ========================
-// 連続会話設定
+// タイマー管理
+// ========================
+
+function clearTimers() {
+
+  clearTimeout(micTimer);
+  clearTimeout(endTimer);
+  clearTimeout(voiceTimer);
+  clearTimeout(restartTimer);
+}
+
+
+// ========================
+// 連続会話
 // ========================
 
 function setAutoMode(enabled) {
@@ -476,84 +603,21 @@ function setAutoMode(enabled) {
     String(enabled)
   );
 
-  autoButton.textContent = enabled
+  autoButton.textContent =
+    enabled
     ? "連続会話：ON"
     : "連続会話：OFF";
 
-  modeStatus.textContent = enabled
+  modeStatus.textContent =
+    enabled
     ? "連続会話モード稼働中"
     : "手動会話モード";
+
+  log(
+    "AUTO MODE: " +
+    (enabled ? "ON" : "OFF")
+  );
 }
-
-
-// ========================
-// マイク解放
-// ========================
-
-function releaseRecognition() {
-
-  recognitionId++;
-
-  clearTimeout(micTimer);
-  clearTimeout(endTimer);
-
-  const old = recognition;
-
-  recognition = null;
-  listening = false;
-
-  if (old) {
-
-    old.onstart = null;
-    old.onresult = null;
-    old.onerror = null;
-    old.onend = null;
-
-    try {
-      old.abort();
-    } catch (error) {
-      console.log(error);
-    }
-  }
-
-  micButton.classList.remove("listening");
-
-  micButton.textContent = "🎙️";
-}
-
-
-// ========================
-// マイク停止
-// ========================
-
-function stopListening(text) {
-
-  setAutoMode(false);
-
-  clearTimeout(releaseTimer);
-
-  releaseRecognition();
-
-  releasing = true;
-
-  micStatus.textContent =
-    text || "マイクを停止しました";
-
-  standby();
-
-  releaseTimer = setTimeout(function() {
-
-    releasing = false;
-
-    if (!busy) standby();
-
-  }, 1000);
-}
-
-
-// ========================
-// マイク自動再起動
-// ========================
 
 function scheduleListening() {
 
@@ -561,25 +625,22 @@ function scheduleListening() {
 
   if (
     !autoMode ||
-    busy ||
-    listening ||
-    releasing ||
+    state !== "idle" ||
     document.hidden
   ) return;
 
   micStatus.textContent =
     "次の会話を準備中...";
 
-  restartTimer = setTimeout(function() {
+  log("AUTO RESTART SCHEDULED");
+
+  restartTimer = setTimeout(() => {
 
     if (
       autoMode &&
-      !busy &&
-      !listening &&
-      !releasing &&
+      state === "idle" &&
       !document.hidden
     ) {
-
       startListening();
     }
 
@@ -588,63 +649,102 @@ function scheduleListening() {
 
 
 // ========================
+// 音声再生準備
+// ========================
+
+function prepareVoice() {
+
+  if (!synth) return;
+
+  try {
+
+    const voices = synth.getVoices();
+
+    synth.resume();
+
+    log(
+      "VOICE PREPARED: " +
+      voices.length + " voices"
+    );
+
+  } catch (error) {
+
+    log(
+      "VOICE PREPARE ERROR: " +
+      error.message
+    );
+  }
+}
+
+
+// ========================
 // 音声読み上げ
 // ========================
 
-function speak(text, restartAfter = true) {
+function speak(text, restart = true) {
 
   clearTimeout(restartTimer);
   clearTimeout(voiceTimer);
 
-  if (!("speechSynthesis" in window)) {
+  if (!synth) {
+
+    log("VOICE NOT SUPPORTED");
 
     voiceStatus.textContent =
       "音声読み上げに非対応です";
 
     setAutoMode(false);
-    standby();
+    setState("idle");
     return;
   }
 
-  const id = ++voiceId;
+  const id = ++generation;
 
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.resume();
+  setState("speaking");
 
-  currentVoice =
+  const voice =
     new SpeechSynthesisUtterance(text);
 
-  currentVoice.lang = "ja-JP";
-  currentVoice.rate = 0.9;
-  currentVoice.pitch = 1.1;
-  currentVoice.volume = 1.0;
+  currentVoice = voice;
 
-  busy = true;
-
-  micButton.disabled = true;
-  voiceButton.disabled = true;
+  voice.lang = "ja-JP";
+  voice.rate = 0.9;
+  voice.pitch = 1.1;
+  voice.volume = 1.0;
 
   voiceStatus.textContent =
     "音声再生を準備中...";
 
+  let finished = false;
+
   function finish(error) {
 
-    if (id !== voiceId) return;
+    if (
+      finished ||
+      id !== generation
+    ) return;
+
+    finished = true;
 
     clearTimeout(voiceTimer);
 
-    voiceId++;
-
     if (error) {
 
-      window.speechSynthesis.cancel();
+      log("VOICE ERROR: " + error);
+
+      generation++;
+
+      synth.cancel();
 
       voiceStatus.textContent =
-        "音声エラー：" + error;
+        "自動再生失敗：" + error +
+        " ／ 返答を再生してください";
 
       setAutoMode(false);
 
     } else {
+
+      log("VOICE ENDED");
 
       voiceStatus.textContent =
         "音声システム待機中";
@@ -652,55 +752,59 @@ function speak(text, restartAfter = true) {
 
     currentVoice = null;
 
-    standby();
+    setState("idle");
 
-    if (!error && restartAfter && autoMode) {
-
+    if (!error && restart) {
       scheduleListening();
     }
   }
 
-  currentVoice.onstart = function() {
+  voice.onstart = function() {
 
-    if (id !== voiceId) return;
+    if (id !== generation) return;
+
+    log("VOICE STARTED");
 
     clearTimeout(voiceTimer);
-
-    orb.classList.add("active");
-
-    status.textContent = "● SPEAKING";
 
     voiceStatus.textContent =
       "リアが話しています...";
 
-    voiceTimer = setTimeout(function() {
+    voiceTimer = setTimeout(() => {
 
-      finish("再生終了タイムアウト");
+      finish("end-timeout");
 
     }, 30000);
   };
 
-  currentVoice.onend = function() {
+  voice.onend = function(event) {
+
+    log(
+      "VOICE END EVENT: " +
+      event.elapsedTime + " sec"
+    );
 
     finish();
   };
 
-  currentVoice.onerror = function(event) {
+  voice.onerror = function(event) {
 
     finish(event.error);
   };
 
-  voiceTimer = setTimeout(function() {
+  voiceTimer = setTimeout(() => {
 
-    finish("再生開始タイムアウト");
+    finish("start-timeout");
 
   }, 5000);
 
   try {
 
-    window.speechSynthesis.speak(
-      currentVoice
-    );
+    synth.resume();
+
+    log("VOICE REQUESTED");
+
+    synth.speak(voice);
 
   } catch (error) {
 
@@ -710,43 +814,24 @@ function speak(text, restartAfter = true) {
 
 
 // ========================
-// 音声テスト
-// ========================
-
-voiceButton.onclick = function() {
-
-  if (busy || listening || releasing) return;
-
-  speak(
-    "こんにちは。リアです。私の声が聞こえますか？",
-    false
-  );
-};
-
-
-// ========================
-// 会話システム
+// 返答生成
 // ========================
 
 function respond(text) {
 
   text = text.trim();
 
-  if (
-    !text ||
-    busy ||
-    listening ||
-    releasing
-  ) return;
+  if (!text) {
+
+    setState("idle");
+    return;
+  }
 
   clearTimeout(restartTimer);
 
+  setState("processing");
+
   message.value = "";
-
-  orb.classList.add("active");
-
-  status.textContent =
-    "● PROCESSING";
 
   let answer;
 
@@ -831,47 +916,37 @@ function respond(text) {
       "メッセージを受信しました。現在は試験運転中です。";
   }
 
+  lastAnswer = answer;
+
   reply.textContent = answer;
+
+  log("RESPONSE GENERATED");
 
   speak(answer);
 }
 
 
 // ========================
-// 文字入力
-// ========================
-
-chat.addEventListener(
-  "submit",
-  function(event) {
-
-    event.preventDefault();
-
-    respond(message.value);
-  }
-);
-
-
-// ========================
-// 音声認識
-// 毎回新しい認識システムを生成
+// 音声認識システム
 // ========================
 
 function startListening() {
 
   if (
     !Recognition ||
-    busy ||
-    listening ||
-    releasing ||
+    state !== "idle" ||
     document.hidden
   ) return;
 
   clearTimeout(restartTimer);
 
-  releaseRecognition();
+  if (synth && synth.speaking) {
 
-  const id = ++recognitionId;
+    log("MIC BLOCKED: VOICE ACTIVE");
+    return;
+  }
+
+  const id = ++generation;
 
   let rec;
 
@@ -881,11 +956,10 @@ function startListening() {
 
   } catch (error) {
 
-    micStatus.textContent =
-      "マイク初期化エラー：" + error.message;
+    log("MIC INIT ERROR: " + error.message);
 
     setAutoMode(false);
-    standby();
+    setState("idle");
     return;
   }
 
@@ -897,27 +971,27 @@ function startListening() {
   rec.maxAlternatives = 1;
 
   let result = "";
+  let errorCode = "";
   let finished = false;
 
-  listening = true;
-
-  micButton.disabled = false;
-  voiceButton.disabled = true;
-
-  micButton.textContent = "■";
+  setState("starting");
 
   micStatus.textContent =
     "マイクを起動中...";
 
-  status.textContent =
-    "● MIC STARTING";
+  log("MIC INSTANCE CREATED");
 
-  function finish(error, forceAbort = false) {
+  function valid() {
 
-    if (
-      finished ||
-      id !== recognitionId
-    ) return;
+    return (
+      id === generation &&
+      !finished
+    );
+  }
+
+  function finish(force = false) {
+
+    if (!valid()) return;
 
     finished = true;
 
@@ -925,92 +999,131 @@ function startListening() {
     clearTimeout(endTimer);
 
     rec.onstart = null;
+    rec.onaudiostart = null;
+    rec.onsoundstart = null;
+    rec.onspeechstart = null;
+    rec.onspeechend = null;
+    rec.onaudioend = null;
     rec.onresult = null;
     rec.onerror = null;
     rec.onend = null;
 
     recognition = null;
-    listening = false;
 
-    recognitionId++;
+    if (force) {
 
-    if (forceAbort) {
+      log("MIC FORCE ABORT");
 
       try {
         rec.abort();
-      } catch (e) {
-        console.log(e);
+      } catch (error) {
+        log("ABORT ERROR: " + error.message);
       }
-    }
-
-    releasing = true;
-
-    standby();
-
-    if (error) {
 
       setAutoMode(false);
 
       micStatus.textContent =
-        error;
+        "マイクを強制停止しました";
 
-    } else if (result) {
+      if (result) {
+
+        lastAnswer = "";
+        message.value = result;
+
+        micStatus.textContent =
+          "認識済み。送信ボタンを押してください";
+      }
+
+      setState("idle");
+      return;
+    }
+
+    log("MIC SESSION ENDED");
+
+    if (errorCode) {
+
+      setAutoMode(false);
+
+      micStatus.textContent =
+        "音声認識エラー：" + errorCode;
+
+      setState("idle");
+      return;
+    }
+
+    if (result) {
 
       micStatus.textContent =
         "認識成功：" + result;
 
+      // 終了イベントから直接返答する
+      // 不要な遅延やcancel処理を入れない
+
+      respond(result);
+
     } else {
+
+      log("NO FINAL RESULT");
 
       setAutoMode(false);
 
       micStatus.textContent =
         "音声が検出されませんでした";
+
+      setState("idle");
     }
-
-    releaseTimer = setTimeout(function() {
-
-      releasing = false;
-
-      standby();
-
-      if (!error && result) {
-
-        respond(result);
-      }
-
-    }, forceAbort ? 1200 : 500);
   }
-
-
-  // 音声認識開始
 
   rec.onstart = function() {
 
-    if (id !== recognitionId) return;
+    if (!valid()) return;
 
-    micButton.classList.add("listening");
+    log("MIC STARTED");
 
-    micButton.textContent = "■";
-
-    orb.classList.add("active");
-
-    status.textContent =
-      "● LISTENING";
+    setState("listening");
 
     micStatus.textContent =
       "お話を聞いています...";
   };
 
+  rec.onaudiostart = function() {
 
-  // 音声認識成功
+    if (valid()) {
+      log("AUDIO CAPTURE STARTED");
+    }
+  };
+
+  rec.onsoundstart = function() {
+
+    if (valid()) {
+      log("SOUND DETECTED");
+    }
+  };
+
+  rec.onspeechstart = function() {
+
+    if (valid()) {
+      log("SPEECH DETECTED");
+    }
+  };
+
+  rec.onspeechend = function() {
+
+    if (valid()) {
+      log("SPEECH ENDED");
+    }
+  };
+
+  rec.onaudioend = function() {
+
+    if (valid()) {
+      log("AUDIO CAPTURE ENDED");
+    }
+  };
 
   rec.onresult = function(event) {
 
-    if (
-      id !== recognitionId ||
-      finished ||
-      result
-    ) return;
+    if (!valid()) return;
 
     const item =
       event.results[event.resultIndex];
@@ -1020,142 +1133,84 @@ function startListening() {
     result =
       item[0].transcript.trim();
 
-    if (!result) return;
+    log("RECOGNITION SUCCESS");
 
-    clearTimeout(micTimer);
+    message.value = result;
 
     micStatus.textContent =
       "認識成功：" + result;
 
-    status.textContent =
-      "● MIC STOPPING";
+    setState("stopping");
 
-    // 終了通知が来ない場合の復旧
+    clearTimeout(micTimer);
 
-    endTimer = setTimeout(function() {
+    // continuous=falseなので
+    // まずブラウザの自然終了を待つ
 
-      finish(null, true);
+    endTimer = setTimeout(() => {
 
-    }, 1500);
+      if (!valid()) return;
 
-    try {
+      log("MIC END TIMEOUT");
 
-      rec.stop();
+      finish(true);
 
-    } catch (error) {
-
-      finish(null, true);
-    }
+    }, 3000);
   };
-
-
-  // 音声認識エラー
 
   rec.onerror = function(event) {
 
-    if (id !== recognitionId) return;
+    if (!valid()) return;
 
-    if (result) {
+    errorCode = event.error;
 
-      finish(null, true);
+    log("MIC ERROR: " + errorCode);
 
-    } else {
+    clearTimeout(micTimer);
+    clearTimeout(endTimer);
 
-      finish(
-        "音声認識エラー：" + event.error,
-        true
-      );
-    }
+    endTimer = setTimeout(() => {
+
+      finish(true);
+
+    }, 2000);
   };
 
-
-  // 音声認識終了
-
   rec.onend = function() {
+
+    if (!valid()) return;
+
+    log("MIC END EVENT RECEIVED");
 
     finish();
   };
 
+  micTimer = setTimeout(() => {
 
-  // マイクのタイムアウト
+    if (!valid()) return;
 
-  micTimer = setTimeout(function() {
+    log("MIC TIMEOUT: 15 SEC");
 
-    finish(
-      "15秒経過したためマイクを停止しました",
-      true
-    );
+    finish(true);
+
+    micStatus.textContent =
+      "15秒間反応がないため停止しました";
 
   }, 15000);
 
-
-  // マイク起動
-
   try {
+
+    log("MIC START REQUESTED");
 
     rec.start();
 
   } catch (error) {
 
-    finish(
-      "マイク起動エラー：" + error.message,
-      true
-    );
+    log("MIC START ERROR: " + error.message);
+
+    finish(true);
   }
 }
-
-
-// ========================
-// マイクボタン
-// ========================
-
-micButton.onclick = function() {
-
-  if (listening) {
-
-    stopListening(
-      "マイクを手動停止しました"
-    );
-
-    return;
-  }
-
-  if (busy || releasing) return;
-
-  if ("speechSynthesis" in window) {
-
-    window.speechSynthesis.resume();
-  }
-
-  startListening();
-};
-
-
-// ========================
-// 連続会話ボタン
-// ========================
-
-autoButton.onclick = function() {
-
-  if (autoMode) {
-
-    setAutoMode(false);
-
-    if (listening) {
-
-      stopListening(
-        "連続会話を終了しました"
-      );
-    }
-
-  } else {
-
-    setAutoMode(true);
-
-    modeStatus.textContent =
-      "マイクを押して会話を開始してください";
-  }
-};
 
 
 // ========================
@@ -1164,54 +1219,186 @@ autoButton.onclick = function() {
 
 function resetSystem() {
 
+  log("SYSTEM RESET REQUESTED");
+
+  generation++;
+
+  clearTimers();
+
   setAutoMode(false);
 
-  clearTimeout(micTimer);
-  clearTimeout(endTimer);
-  clearTimeout(restartTimer);
-  clearTimeout(voiceTimer);
-  clearTimeout(releaseTimer);
+  const old = recognition;
 
-  voiceId++;
+  recognition = null;
 
-  releaseRecognition();
+  if (old) {
 
-  if ("speechSynthesis" in window) {
+    try {
 
-    window.speechSynthesis.cancel();
+      old.abort();
+
+      log("MIC ABORT REQUESTED");
+
+    } catch (error) {
+
+      log("RESET MIC ERROR: " + error.message);
+    }
+  }
+
+  if (synth) {
+
+    synth.cancel();
+    synth.resume();
   }
 
   currentVoice = null;
-
-  busy = false;
-  releasing = true;
 
   voiceStatus.textContent =
     "音声システム待機中";
 
   micStatus.textContent =
-    "システムをリセット中...";
+    "リセット完了";
 
-  standby();
+  setState("idle");
 
-  releaseTimer = setTimeout(function() {
-
-    releasing = false;
-
-    standby();
-
-    micStatus.textContent =
-      "リセット完了。マイクを使用できます";
-
-  }, 1200);
+  log("SYSTEM RESET COMPLETE");
 }
 
-resetButton.onclick = resetSystem;
+
+// ========================
+// ボタン操作
+// ========================
+
+micButton.onclick = function() {
+
+  if (
+    state === "starting" ||
+    state === "listening" ||
+    state === "stopping"
+  ) {
+
+    resetSystem();
+
+    micStatus.textContent =
+      "マイクを手動停止しました";
+
+    return;
+  }
+
+  if (state !== "idle") return;
+
+  log("MIC BUTTON PRESSED");
+
+  prepareVoice();
+
+  startListening();
+};
+
+voiceButton.onclick = function() {
+
+  if (state !== "idle") return;
+
+  log("MANUAL VOICE TEST");
+
+  prepareVoice();
+
+  speak(
+    "こんにちは。リアです。私の声が聞こえますか？",
+    false
+  );
+};
+
+replayButton.onclick = function() {
+
+  if (state !== "idle") return;
+
+  if (!lastAnswer) {
+
+    voiceStatus.textContent =
+      "再生できる返答がありません";
+
+    return;
+  }
+
+  log("MANUAL REPLAY");
+
+  prepareVoice();
+
+  speak(lastAnswer, false);
+};
+
+$("chat").onsubmit = function(event) {
+
+  event.preventDefault();
+
+  if (state !== "idle") return;
+
+  if (!message.value.trim()) return;
+
+  log("TEXT MESSAGE SUBMITTED");
+
+  prepareVoice();
+
+  respond(message.value);
+};
+
+autoButton.onclick = function() {
+
+  if (!Recognition) return;
+
+  setAutoMode(!autoMode);
+
+  if (autoMode) {
+
+    modeStatus.textContent =
+      "マイクを押して会話を開始してください";
+
+  } else if (
+    state === "starting" ||
+    state === "listening" ||
+    state === "stopping"
+  ) {
+
+    resetSystem();
+  }
+};
+
+$("resetButton").onclick = resetSystem;
 
 
 // ========================
-// 非対応ブラウザの処理
+// バックグラウンド対策
 // ========================
+
+document.addEventListener(
+  "visibilitychange",
+  function() {
+
+    if (document.hidden) {
+
+      log("PAGE HIDDEN");
+
+      resetSystem();
+    }
+  }
+);
+
+
+// ========================
+// 初期化
+// ========================
+
+log("ASTRIA VER.0.0.6 INITIALIZED");
+
+log(
+  "SPEECH RECOGNITION: " +
+  (Recognition ? "AVAILABLE" : "UNAVAILABLE")
+);
+
+log(
+  "SPEECH SYNTHESIS: " +
+  (synth ? "AVAILABLE" : "UNAVAILABLE")
+);
 
 if (!Recognition) {
 
@@ -1222,21 +1409,9 @@ if (!Recognition) {
     "音声認識に対応していません";
 }
 
+setState("idle");
 
-// ========================
-// バックグラウンド時の停止
-// ========================
-
-document.addEventListener(
-  "visibilitychange",
-  function() {
-
-    if (document.hidden) {
-
-      resetSystem();
-    }
-  }
-);
+log("SYSTEM READY");
 
 </script>
 
